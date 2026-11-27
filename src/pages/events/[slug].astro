@@ -295,19 +295,71 @@ const partners = [...partnerData]
           class="section-card lineup-card"
           aria-labelledby="heading-lineup"
         >
-          <div class="section-header">
-            <span class="section-tag">People</span>
-            <h2 id="heading-lineup" class="section-title">
-              {speakers.length > 0
-                ? "Speakers & Presenters"
-                : "Lineup Announcements Coming Soon"}
-            </h2>
+          <div class="speakers-heading-row">
+            <div class="section-header">
+              <span class="section-tag">People</span>
+              <h2 id="heading-lineup" class="section-title">
+                {speakers.length > 0
+                  ? "Speakers & Presenters"
+                  : "Lineup Announcements Coming Soon"}
+              </h2>
+            </div>
+            {
+              speakers.length > 0 && (
+                <div
+                  class="speakers-navigation"
+                  role="group"
+                  aria-label="Speaker navigation"
+                >
+                  <button
+                    class="speaker-scroll-button"
+                    type="button"
+                    data-speaker-scroll="previous"
+                    aria-label="Previous speakers"
+                    disabled
+                  >
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      aria-hidden="true"
+                    >
+                      <path d="m15 18-6-6 6-6" />
+                    </svg>
+                  </button>
+                  <button
+                    class="speaker-scroll-button"
+                    type="button"
+                    data-speaker-scroll="next"
+                    aria-label="Next speakers"
+                  >
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      aria-hidden="true"
+                    >
+                      <path d="m9 18 6-6-6-6" />
+                    </svg>
+                  </button>
+                </div>
+              )
+            }
           </div>
 
           {
             speakers.length > 0 ? (
               <div class="speakers-grid">
                 {speakers.map((speaker: any) => {
+                  const bioText = String(
+                    speaker.bio || speaker.description || "",
+                  ).trim();
+                  const bioParagraphs = bioText
+                    .split(/\r?\n(?:[ \t]*\r?\n)+/)
+                    .map((paragraph: string) => paragraph.trim())
+                    .filter(Boolean);
                   const profileUrl = getSafeProfileUrl(speaker.social_url);
                   const platformLabel =
                     socialPlatformLabels[
@@ -332,10 +384,21 @@ const partners = [...partnerData]
                         {speaker.company && (
                           <p class="speaker-company">{speaker.company}</p>
                         )}
-                        {(speaker.bio || speaker.description) && (
-                          <p class="speaker-bio">
-                            {speaker.bio || speaker.description}
-                          </p>
+                        {bioText && (
+                          <>
+                            <p class="speaker-bio" data-speaker-bio-preview>
+                              {bioText}
+                            </p>
+                            {(bioParagraphs.length > 1 || bioText.length > 140) && (
+                              <button
+                                class="speaker-read-more"
+                                type="button"
+                                data-speaker-read-more
+                              >
+                                Read More
+                              </button>
+                            )}
+                          </>
                         )}
                         {profileUrl && (
                           <a
@@ -359,6 +422,34 @@ const partners = [...partnerData]
                           </a>
                         )}
                       </div>
+                      <template class="speaker-dialog-template">
+                        <article class="speaker-dialog-profile">
+                          <img
+                            class="speaker-dialog-avatar"
+                            src={speaker.photo || "/images/team/male.jpg"}
+                            data-fallback-src="/images/team/male.jpg"
+                            alt={speaker.name || "Speaker"}
+                          />
+                          <div>
+                            <h2 class="speaker-dialog-name">
+                              {speaker.name}
+                            </h2>
+                            {speaker.role && (
+                              <p class="speaker-role">{speaker.role}</p>
+                            )}
+                            {speaker.company && (
+                              <p class="speaker-company">{speaker.company}</p>
+                            )}
+                          </div>
+                        </article>
+                        {bioParagraphs.length > 0 && (
+                          <div class="speaker-dialog-bio">
+                            {bioParagraphs.map((paragraph: string) => (
+                              <p>{paragraph}</p>
+                            ))}
+                          </div>
+                        )}
+                      </template>
                     </div>
                   );
                 })}
@@ -419,6 +510,27 @@ const partners = [...partnerData]
               </div>
             )
           }
+          {
+            speakers.length > 0 && (
+              <dialog
+                class="speaker-dialog"
+                aria-label="Speaker biography"
+                data-speaker-dialog
+              >
+                <div class="speaker-dialog-panel">
+                  <button
+                    class="speaker-dialog-close"
+                    type="button"
+                    aria-label="Close speaker biography"
+                    data-speaker-dialog-close
+                  >
+                    <span aria-hidden="true">&times;</span>
+                  </button>
+                  <div data-speaker-dialog-content></div>
+                </div>
+              </dialog>
+            )
+          }
         </section>
       </div>
 
@@ -476,23 +588,143 @@ const partners = [...partnerData]
   </section>
 </Layout>
 
-<script lang="ts">
-  document
-    .querySelectorAll<HTMLImageElement>(".speaker-avatar img")
-    .forEach((image) => {
-      const useFallbackOrHide = () => {
-        if (image.dataset.fallbackApplied) {
-          image.hidden = true;
-          return;
-        }
+<script>
+  let lastReadMoreButton = null;
+  let previousBodyOverflow = "";
 
-        image.dataset.fallbackApplied = "true";
-        image.src = image.dataset.fallbackSrc || "/images/team/male.jpg";
-      };
+  function applySpeakerImageFallback(image) {
+    if (image.dataset.fallbackBound) return;
+    image.dataset.fallbackBound = "true";
 
-      image.addEventListener("error", useFallbackOrHide);
-      if (image.complete && image.naturalWidth === 0) useFallbackOrHide();
+    function useFallbackOrHide() {
+      if (image.dataset.fallbackApplied) {
+        image.hidden = true;
+        return;
+      }
+
+      image.dataset.fallbackApplied = "true";
+      image.src = image.dataset.fallbackSrc || "/images/team/male.jpg";
+    }
+
+    image.addEventListener("error", useFallbackOrHide);
+    if (image.complete && image.naturalWidth === 0) useFallbackOrHide();
+  }
+
+  function updateSpeakerNavigation() {
+    const grid = document.querySelector(".speakers-grid") as HTMLElement | null;
+    const previous = document.querySelector<HTMLButtonElement>(
+      '[data-speaker-scroll="previous"]',
+    );
+    const next = document.querySelector<HTMLButtonElement>(
+      '[data-speaker-scroll="next"]',
+    );
+    if (!grid) return;
+
+    if (previous) previous.disabled = grid.scrollLeft <= 2;
+    if (next) {
+      next.disabled =
+        grid.scrollLeft + grid.clientWidth >= grid.scrollWidth - 2;
+    }
+  }
+
+  function initSpeakersSection() {
+    document
+      .querySelectorAll(".speaker-avatar img, .speaker-dialog-avatar")
+      .forEach(applySpeakerImageFallback);
+
+    const grid = document.querySelector(".speakers-grid");
+    if (grid && !grid.dataset.scrollListenerBound) {
+      grid.dataset.scrollListenerBound = "true";
+      grid.addEventListener("scroll", updateSpeakerNavigation, {
+        passive: true,
+      });
+    }
+
+    const scrollButtons = [
+      {
+        button: document.querySelector(
+          '[data-speaker-scroll="previous"]',
+        ),
+        direction: -1,
+      },
+      {
+        button: document.querySelector('[data-speaker-scroll="next"]'),
+        direction: 1,
+      },
+    ];
+
+    scrollButtons.forEach(({ button, direction }) => {
+      if (!button || button.dataset.scrollListenerBound) return;
+      button.dataset.scrollListenerBound = "true";
+      button.addEventListener("click", () => {
+        const currentGrid = document.querySelector(".speakers-grid");
+        if (!currentGrid) return;
+
+        currentGrid.scrollBy({
+          left: direction * Math.max(currentGrid.clientWidth * 0.75, 280),
+          behavior: "smooth",
+        });
+      });
     });
+
+    document.querySelectorAll("[data-speaker-read-more]").forEach((button) => {
+      if (button.dataset.dialogListenerBound) return;
+      button.dataset.dialogListenerBound = "true";
+
+      button.addEventListener("click", () => {
+        const card = button.closest(".speaker-card");
+        const template = card?.querySelector(".speaker-dialog-template");
+        const dialog = document.querySelector("[data-speaker-dialog]");
+        const dialogContent = dialog?.querySelector(
+          "[data-speaker-dialog-content]",
+        );
+        const closeButton = dialog?.querySelector(
+          "[data-speaker-dialog-close]",
+        );
+        if (!template || !dialog || !dialogContent) return;
+
+        dialogContent.replaceChildren(template.content.cloneNode(true));
+        dialogContent
+          .querySelectorAll(".speaker-dialog-avatar")
+          .forEach(applySpeakerImageFallback);
+        dialog.showModal();
+        previousBodyOverflow = document.body.style.overflow;
+        document.body.style.overflow = "hidden";
+        lastReadMoreButton = button;
+        closeButton?.focus();
+      });
+    });
+
+    const dialog = document.querySelector("[data-speaker-dialog]");
+    if (dialog && !dialog.dataset.listenersBound) {
+      dialog.dataset.listenersBound = "true";
+      dialog.addEventListener("click", (event) => {
+        if (event.target === dialog) dialog.close();
+      });
+      dialog
+        .querySelector("[data-speaker-dialog-close]")
+        ?.addEventListener("click", () => dialog.close());
+      dialog.addEventListener("close", () => {
+        document.body.style.overflow = previousBodyOverflow;
+        previousBodyOverflow = "";
+        dialog.querySelector("[data-speaker-dialog-content]")?.replaceChildren();
+        lastReadMoreButton?.focus();
+        lastReadMoreButton = null;
+      });
+    }
+
+    updateSpeakerNavigation();
+  }
+
+  if (!document.documentElement.dataset.speakerLifecycleBound) {
+    document.documentElement.dataset.speakerLifecycleBound = "true";
+    document.addEventListener("DOMContentLoaded", initSpeakersSection);
+    window.addEventListener("load", initSpeakersSection);
+    document.addEventListener("astro:page-load", initSpeakersSection);
+    window.addEventListener("resize", updateSpeakerNavigation);
+  }
+
+  initSpeakersSection();
 </script>
 
 <style lang="scss">
@@ -560,6 +792,9 @@ const partners = [...partnerData]
   .event-left-column {
     display: flex;
     flex-direction: column;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
     gap: 2rem;
   }
 
@@ -877,6 +1112,12 @@ const partners = [...partnerData]
   }
 
   /* ===== LINEUP ===== */
+  .lineup-card {
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+  }
+
   .lineup-announcement-box {
     display: flex;
     align-items: flex-start;
@@ -937,20 +1178,94 @@ const partners = [...partnerData]
     }
   }
 
+  .speakers-heading-row {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1.5rem;
+  }
+
+  .speakers-navigation {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex: 0 0 auto;
+    gap: 0.5rem;
+    pointer-events: auto;
+  }
+
+  .speaker-scroll-button {
+    position: relative;
+    z-index: 2;
+    display: inline-flex;
+    width: 44px;
+    height: 44px;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid rgba(15, 23, 42, 0.12);
+    border-radius: 50%;
+    background: #fff;
+    color: $purple;
+    cursor: pointer;
+    pointer-events: auto;
+    transition:
+      background 0.2s ease,
+      opacity 0.2s ease;
+
+    &:hover:not(:disabled) {
+      background: #f8fafc;
+    }
+
+    &:focus-visible {
+      outline: 2px solid $purple;
+      outline-offset: 3px;
+    }
+
+    &:disabled {
+      cursor: not-allowed;
+      opacity: 0.4;
+    }
+
+    svg {
+      width: 1.15rem;
+      height: 1.15rem;
+    }
+  }
+
   .speakers-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    display: flex;
+    flex: 0 0 auto;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    min-width: 0;
+    width: 100%;
+    max-width: 100%;
     gap: 1.25rem;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-behavior: smooth;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
   }
 
   .speaker-card {
     display: flex;
     align-items: flex-start;
+    box-sizing: border-box;
+    flex: 0 0 18rem;
+    min-width: 18rem;
+    max-width: 18rem;
     gap: 1rem;
     padding: 1rem;
     border-radius: 16px;
     background: #f8fafc;
     border: 1px solid rgba(15, 23, 42, 0.06);
+    scroll-snap-align: start;
 
     .speaker-avatar {
       width: 52px;
@@ -1033,6 +1348,201 @@ const partners = [...partnerData]
         height: 0.85rem;
         flex: 0 0 auto;
       }
+    }
+  }
+
+  .speaker-card .speaker-details {
+    flex: 1 1 auto;
+  }
+
+  .speaker-card .speaker-bio {
+    display: -webkit-box;
+    overflow: hidden;
+    white-space: pre-line;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+  }
+
+  .speaker-card .speaker-read-more {
+    display: inline-flex;
+    width: fit-content;
+    min-height: 44px;
+    margin: 0;
+    padding: 0 0.2rem;
+    border: 0;
+    background: transparent;
+    color: $purple;
+    font: inherit;
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover {
+      text-decoration: underline;
+      text-underline-offset: 0.15em;
+    }
+
+    &:focus-visible {
+      outline: 2px solid $purple;
+      outline-offset: 3px;
+      border-radius: 2px;
+    }
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  .speaker-read-more[hidden] {
+    display: none !important;
+  }
+
+  .speaker-dialog {
+    position: fixed;
+    inset: 0;
+    box-sizing: border-box;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 1rem;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    overflow-y: auto;
+
+    &::backdrop {
+      background: rgba(15, 23, 42, 0.68);
+    }
+  }
+
+  .speaker-dialog[open] {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .speaker-dialog-panel {
+    position: relative;
+    box-sizing: border-box;
+    width: min(100%, 42rem);
+    max-height: min(85vh, 52rem);
+    padding: clamp(1.25rem, 3vw, 2rem);
+    overflow-y: auto;
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    border-radius: 24px;
+    background: #fff;
+    box-shadow: 0 24px 60px rgba(15, 23, 42, 0.2);
+  }
+
+  .speaker-dialog-close {
+    position: absolute;
+    top: 0.9rem;
+    right: 0.9rem;
+    display: inline-flex;
+    width: 44px;
+    height: 44px;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: 50%;
+    background: #f1f5f9;
+    color: $black;
+    font-size: 1.75rem;
+    line-height: 1;
+    cursor: pointer;
+
+    &:hover {
+      background: #e2e8f0;
+    }
+
+    &:focus-visible {
+      outline: 2px solid $purple;
+      outline-offset: 3px;
+    }
+  }
+
+  .speaker-dialog-profile {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin: 0 2.5rem 1.25rem 0;
+  }
+
+  .speaker-dialog-avatar {
+    width: 5.5rem;
+    height: 5.5rem;
+    flex: 0 0 5.5rem;
+    border-radius: 50%;
+    background: #e2e8f0;
+    object-fit: cover;
+  }
+
+  .speaker-dialog-name {
+    margin: 0 0 0.35rem;
+    color: $black;
+    font-family: "Space Grotesk", sans-serif;
+    font-size: 1.35rem;
+    font-weight: 800;
+  }
+
+  .speaker-dialog-profile .speaker-role {
+    margin: 0;
+    font-size: 0.88rem;
+  }
+
+  .speaker-dialog-profile .speaker-company {
+    margin: 0.2rem 0 0;
+    color: #64748b;
+    font-size: 0.82rem;
+  }
+
+  .speaker-dialog-bio {
+    color: #475569;
+    font-size: 0.9rem;
+    line-height: 1.7;
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+
+    p {
+      margin: 0 0 1rem;
+    }
+
+    p:last-child {
+      margin-bottom: 0;
+    }
+  }
+
+  @media (max-width: 600px) {
+    .speakers-heading-row {
+      align-items: flex-end;
+      gap: 0.75rem;
+    }
+
+    .speaker-card {
+      flex-basis: 16rem;
+      min-width: 16rem;
+      max-width: 16rem;
+      flex-direction: column;
+    }
+
+    .speaker-dialog-profile {
+      align-items: flex-start;
+      gap: 0.75rem;
+    }
+
+    .speaker-dialog-avatar {
+      width: 4.5rem;
+      height: 4.5rem;
+      flex-basis: 4.5rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .speakers-grid {
+      scroll-behavior: auto;
     }
   }
 

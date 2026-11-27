@@ -497,6 +497,119 @@ export async function getTicketMetrics() {
   };
 }
 
+const eventDateFormatter = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Africa/Nairobi',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
+function getEventDateKey(timestamp) {
+  if (timestamp == null || timestamp === '') return null;
+  const date = new Date(timestamp);
+  if (Number.isNaN(date.getTime())) return null;
+
+  const parts = Object.fromEntries(
+    eventDateFormatter
+      .formatToParts(date)
+      .map(({ type, value }) => [type, value]),
+  );
+  return `${parts.year}-${parts.month}-${parts.day}`;
+}
+
+export function getEventTicketAnalytics(store) {
+  if (
+    !store ||
+    !Array.isArray(store.events) ||
+    !Array.isArray(store.orders) ||
+    !Array.isArray(store.tickets) ||
+    !Array.isArray(store.ticket_types)
+  ) {
+    throw new Error('A complete ticketing store is required for ticket analytics.');
+  }
+
+  const paidOrders = new Map(
+    store.orders
+      .filter((order) => order.status === 'paid')
+      .map((order) => [String(order.id), order]),
+  );
+  const ticketTypes = new Map(
+    store.ticket_types.map((ticketType) => [String(ticketType.id), ticketType]),
+  );
+  const eventAnalytics = new Map(
+    store.events.map((event) => [
+      String(event.id),
+      {
+        eventId: event.id,
+        eventName: event.title || 'Untitled event',
+        ticketTypeCounts: new Map(),
+        dailyTicketCounts: new Map(),
+      },
+    ]),
+  );
+
+  for (const ticket of store.tickets) {
+    const order = paidOrders.get(String(ticket.order_id));
+    if (!order) continue;
+
+    const ticketStatus = String(ticket.status || '').toLowerCase();
+    if (!['active', 'used'].includes(ticketStatus)) continue;
+
+    const eventId = order.event_id ?? ticket.event_id;
+    const event = eventAnalytics.get(String(eventId));
+    if (!event) continue;
+
+    const issueDate = getEventDateKey(ticket.created_at);
+    if (issueDate) {
+      event.dailyTicketCounts.set(
+        issueDate,
+        (event.dailyTicketCounts.get(issueDate) || 0) + 1,
+      );
+    }
+
+    const ticketTypeId = ticket.ticket_type_id ?? order.ticket_type_id;
+    const ticketType = ticketTypeId == null
+      ? null
+      : ticketTypes.get(String(ticketTypeId));
+    const name =
+      String(ticketType?.name || ticket.category || 'Standard').trim() ||
+      'Standard';
+    const key = ticketTypeId == null
+      ? `name:${name.toLowerCase()}`
+      : `type:${String(ticketTypeId)}`;
+    const breakdown = event.ticketTypeCounts.get(key) || {
+      ticketTypeId: ticketTypeId ?? null,
+      name,
+      count: 0,
+    };
+
+    breakdown.count += 1;
+    event.ticketTypeCounts.set(key, breakdown);
+  }
+
+  return store.events.map((event) => {
+    const summary = eventAnalytics.get(String(event.id));
+    const ticketTypesForEvent = [...summary.ticketTypeCounts.values()].sort(
+      (a, b) => a.name.localeCompare(b.name),
+    );
+    const totalIssued = ticketTypesForEvent.reduce(
+      (total, ticketType) => total + ticketType.count,
+      0,
+    );
+    const timeline = [...summary.dailyTicketCounts.entries()]
+      .sort(([dateA], [dateB]) => dateA.localeCompare(dateB))
+      .map(([date, count]) => ({ date, count }));
+
+    return {
+      eventId: summary.eventId,
+      eventName: summary.eventName,
+      totalIssued,
+      ticketTypes: ticketTypesForEvent,
+      timeline,
+    };
+  });
+}
+
 export async function purgeExpiredStudentDocuments(nowIso = new Date().toISOString()) {
   const expired = await selectRows('student_verifications', (query) =>
     query.lte('retention_expires_at', nowIso).is('purged_at', null));

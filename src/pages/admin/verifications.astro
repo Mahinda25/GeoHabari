@@ -1,22 +1,31 @@
 ---
-import AdminLayout from '../../layouts/AdminLayout.astro';
-import { listStudentVerifications, readStore, purgeExpiredStudentDocuments, appendAuditLog } from '../../lib/ticketing-store.js';
-import { deletePrivateFile } from '../../lib/private-storage.js';
+import AdminLayout from "../../layouts/AdminLayout.astro";
+import {
+  listStudentVerifications,
+  readStore,
+  purgeExpiredStudentDocuments,
+  appendAuditLog,
+} from "../../lib/ticketing-store.js";
+import { deletePrivateFile } from "../../lib/private-storage.js";
 
 let actionMessage = null;
 
-if (Astro.request.method === 'POST') {
+if (Astro.request.method === "POST") {
   try {
     const formData = await Astro.request.formData();
-    const action = formData.get('action');
+    const action = formData.get("action");
 
-    if (action === 'purge_retention') {
+    if (action === "purge_retention") {
       const store = await readStore();
       const nowIso = new Date().toISOString();
       let filesDeleted = 0;
 
       for (const record of store.student_verifications) {
-        if (record.retention_expires_at && record.retention_expires_at <= nowIso && !record.purged_at) {
+        if (
+          record.retention_expires_at &&
+          record.retention_expires_at <= nowIso &&
+          !record.purged_at
+        ) {
           if (record.document_storage_key) {
             await deletePrivateFile(record.document_storage_key);
             filesDeleted += 1;
@@ -28,8 +37,8 @@ if (Astro.request.method === 'POST') {
       actionMessage = `Purged ${purgedCount} expired verification records and deleted ${filesDeleted} private documents.`;
 
       await appendAuditLog({
-        action: 'admin_ui_retention_purge',
-        entity: 'student_verification',
+        action: "admin_ui_retention_purge",
+        entity: "student_verification",
         entity_id: null,
         details: { purgedCount, filesDeleted },
       });
@@ -43,10 +52,16 @@ const verifications = await listStudentVerifications();
 const store = await readStore();
 
 const total = verifications.length;
-const approved = verifications.filter((v) => v.status === 'approved').length;
-const emailMethod = verifications.filter((v) => v.method === 'university_email').length;
-const idMethod = verifications.filter((v) => v.method === 'student_id_name_match').length;
-const flagged = verifications.filter((v) => v.is_duplicate_flagged || v.status === 'retry_required').length;
+const approved = verifications.filter((v) => v.status === "approved").length;
+const emailMethod = verifications.filter(
+  (v) => v.method === "university_email",
+).length;
+const idMethod = verifications.filter(
+  (v) => v.method === "student_id_name_match",
+).length;
+const flagged = verifications.filter(
+  (v) => v.is_duplicate_flagged || v.status === "retry_required",
+).length;
 ---
 
 <AdminLayout title="Student Verifications" activeNav="verifications">
@@ -64,7 +79,7 @@ const flagged = verifications.filter((v) => v.is_duplicate_flagged || v.status =
         <span class="stat-num">{total}</span>
       </div>
       <div class="stat-card">
-        <span class="stat-label">Approved (Eligible KES 600)</span>
+        <span class="stat-label">Approved </span>
         <span class="stat-num text-green">{approved}</span>
       </div>
       <div class="stat-card">
@@ -85,11 +100,16 @@ const flagged = verifications.filter((v) => v.is_duplicate_flagged || v.status =
     <div class="retention-card">
       <div>
         <h3 class="retention-title">Document Retention Policy</h3>
-        <p class="retention-desc">Student ID scans are stored in private storage outside webroot and scheduled for deletion 30 days after events.</p>
+        <p class="retention-desc">
+          Student ID scans are stored in private storage outside webroot and
+          scheduled for deletion 30 days after events.
+        </p>
       </div>
       <form method="POST">
         <input type="hidden" name="action" value="purge_retention" />
-        <button type="submit" class="purge-btn">Run Retention Purge Now</button>
+        <button type="submit" class="purge-btn">
+          Run Retention Purge Now
+        </button>
       </form>
     </div>
 
@@ -111,7 +131,9 @@ const flagged = verifications.filter((v) => v.is_duplicate_flagged || v.status =
         <tbody>
           {verifications.length === 0 ? (
             <tr>
-              <td colspan="8" class="empty-state">No student verification submissions recorded.</td>
+              <td colspan="8" class="empty-state">
+                No student verification submissions recorded.
+              </td>
             </tr>
           ) : (
             verifications.map((v) => (
@@ -119,15 +141,22 @@ const flagged = verifications.filter((v) => v.is_duplicate_flagged || v.status =
                 <td class="font-bold">{v.buyer_name}</td>
                 <td>
                   <span class="method-tag">
-                    {v.method === 'university_email' ? 'University Email' : 'Student ID OCR'}
+                    {v.method === "university_email"
+                      ? "University Email"
+                      : "Student ID OCR"}
                   </span>
                 </td>
                 <td class="font-mono text-xs">
-                  {v.email || (v.document_mime ? `${v.document_mime} (${v.document_size ? Math.round(v.document_size / 1024) : 0} KB)` : 'N/A')}
+                  {v.email ||
+                    (v.document_mime
+                      ? `${v.document_mime} (${v.document_size ? Math.round(v.document_size / 1024) : 0} KB)`
+                      : "N/A")}
                 </td>
                 <td>
                   {v.match_score ? (
-                    <span class={`score-pill ${Number(v.match_score) >= 80 ? 'score-high' : 'score-med'}`}>
+                    <span
+                      class={`score-pill ${Number(v.match_score) >= 80 ? "score-high" : "score-med"}`}
+                    >
                       {v.match_score}%
                     </span>
                   ) : (
@@ -135,7 +164,9 @@ const flagged = verifications.filter((v) => v.is_duplicate_flagged || v.status =
                   )}
                 </td>
                 <td>
-                  <span class={`status-pill ${v.status === 'approved' ? 'status-approved' : 'status-pending'}`}>
+                  <span
+                    class={`status-pill ${v.status === "approved" ? "status-approved" : "status-pending"}`}
+                  >
                     {v.status}
                   </span>
                 </td>
@@ -149,10 +180,17 @@ const flagged = verifications.filter((v) => v.is_duplicate_flagged || v.status =
                   )}
                 </td>
                 <td class="text-xs text-muted">
-                  {v.retention_expires_at ? new Date(v.retention_expires_at).toLocaleDateString() : 'N/A'}
+                  {v.retention_expires_at
+                    ? new Date(v.retention_expires_at).toLocaleDateString()
+                    : "N/A"}
                 </td>
                 <td class="text-xs text-muted">
-                  {new Date(v.created_at).toLocaleDateString('en-KE', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                  {new Date(v.created_at).toLocaleDateString("en-KE", {
+                    month: "short",
+                    day: "numeric",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })}
                 </td>
               </tr>
             ))
@@ -184,8 +222,9 @@ const flagged = verifications.filter((v) => v.is_duplicate_flagged || v.status =
 
   .stats-row {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-    gap: 1rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    gap: 1.25rem;
+    align-items: start;
   }
 
   .stat-card {
@@ -205,18 +244,31 @@ const flagged = verifications.filter((v) => v.is_duplicate_flagged || v.status =
   }
 
   .stat-num {
-    font-family: 'Space Grotesk', sans-serif;
+    font-family: "Space Grotesk", sans-serif;
     font-size: 1.75rem;
     font-weight: 800;
     color: #ffffff;
   }
 
-  .text-green { color: #a3e635; }
-  .text-amber { color: #fbbf24; }
-  .text-muted { color: #6b7280; }
-  .font-mono { font-family: ui-monospace, monospace; }
-  .text-xs { font-size: 0.75rem; }
-  .font-bold { font-weight: 600; color: #ffffff; }
+  .text-green {
+    color: #a3e635;
+  }
+  .text-amber {
+    color: #fbbf24;
+  }
+  .text-muted {
+    color: #6b7280;
+  }
+  .font-mono {
+    font-family: ui-monospace, monospace;
+  }
+  .text-xs {
+    font-size: 0.75rem;
+  }
+  .font-bold {
+    font-weight: 600;
+    color: #ffffff;
+  }
 
   .retention-card {
     background: #121528;
@@ -231,7 +283,7 @@ const flagged = verifications.filter((v) => v.is_duplicate_flagged || v.status =
   }
 
   .retention-title {
-    font-family: 'Space Grotesk', sans-serif;
+    font-family: "Space Grotesk", sans-serif;
     font-size: 1rem;
     font-weight: 700;
     color: #ffffff;

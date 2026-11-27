@@ -228,9 +228,10 @@ const user = auth?.user || { full_name: "Administrator", role: "admin" };
         <header class="admin-topbar">
           <div class="topbar-left">
             <button
+              type="button"
               class="mobile-toggle-btn"
               id="mobileToggleBtn"
-              aria-label="Open menu"
+              aria-label="Toggle admin navigation"
               aria-controls="adminSidebar"
               aria-expanded="false"
             >
@@ -265,31 +266,115 @@ const user = auth?.user || { full_name: "Administrator", role: "admin" };
     </div>
 
     <script>
+      const shell = document.querySelector(".admin-shell");
       const toggleBtn = document.getElementById("mobileToggleBtn");
       const closeBtn = document.getElementById("mobileCloseBtn");
       const sidebar = document.getElementById("adminSidebar");
       const sidebarBackdrop = document.getElementById("adminSidebarBackdrop");
+      const sidebarMedia = window.matchMedia("(max-width: 75rem)");
+      const sidebarPreferenceKey = "geohabari-admin-sidebar-collapsed";
+      let desktopSidebarCollapsed = false;
+      let previousBodyOverflow = "";
 
-      const closeSidebar = () => {
+      try {
+        desktopSidebarCollapsed =
+          window.localStorage.getItem(sidebarPreferenceKey) === "true";
+      } catch (error) {
+        console.warn("Could not read the admin sidebar preference.", error);
+      }
+
+      const updateSidebarState = () => {
+        const mobileOpen =
+          sidebarMedia.matches && Boolean(sidebar?.classList.contains("open"));
+        const expanded = sidebarMedia.matches
+          ? mobileOpen
+          : !desktopSidebarCollapsed;
+
+        if (sidebar) {
+          sidebar.setAttribute("aria-hidden", String(!expanded));
+          sidebar.toggleAttribute("inert", !expanded);
+        }
+        toggleBtn?.setAttribute("aria-expanded", String(expanded));
+        toggleBtn?.setAttribute(
+          "aria-label",
+          sidebarMedia.matches
+            ? mobileOpen
+              ? "Close navigation"
+              : "Open navigation"
+            : desktopSidebarCollapsed
+              ? "Expand navigation"
+              : "Collapse navigation",
+        );
+      };
+
+      const closeSidebar = (restoreFocus = false) => {
+        const wasOpen = sidebar?.classList.contains("open");
         sidebar?.classList.remove("open");
         sidebarBackdrop?.classList.remove("visible");
-        toggleBtn?.setAttribute("aria-expanded", "false");
+        if (wasOpen) document.body.style.overflow = previousBodyOverflow;
+        updateSidebarState();
+        if (wasOpen && restoreFocus) toggleBtn?.focus();
       };
 
       if (toggleBtn && sidebar) {
         toggleBtn.addEventListener("click", () => {
-          sidebar.classList.add("open");
-          sidebarBackdrop?.classList.add("visible");
-          toggleBtn.setAttribute("aria-expanded", "true");
+          if (sidebarMedia.matches) {
+            if (sidebar.classList.contains("open")) {
+              closeSidebar();
+              return;
+            }
+
+            previousBodyOverflow = document.body.style.overflow;
+            sidebar.classList.add("open");
+            sidebarBackdrop?.classList.add("visible");
+            document.body.style.overflow = "hidden";
+            updateSidebarState();
+            closeBtn?.focus();
+            return;
+          }
+
+          desktopSidebarCollapsed = !desktopSidebarCollapsed;
+          shell?.classList.toggle(
+            "sidebar-collapsed",
+            desktopSidebarCollapsed,
+          );
+          try {
+            window.localStorage.setItem(
+              sidebarPreferenceKey,
+              String(desktopSidebarCollapsed),
+            );
+          } catch (error) {
+            console.warn("Could not save the admin sidebar preference.", error);
+          }
+          updateSidebarState();
         });
       }
 
-      closeBtn?.addEventListener("click", closeSidebar);
-      sidebarBackdrop?.addEventListener("click", closeSidebar);
-      sidebar?.querySelectorAll("a").forEach((link) => link.addEventListener("click", closeSidebar));
+      const applySidebarLayout = () => {
+        closeSidebar();
+        if (sidebarMedia.matches) {
+          shell?.classList.remove("sidebar-collapsed");
+        } else {
+          shell?.classList.toggle(
+            "sidebar-collapsed",
+            desktopSidebarCollapsed,
+          );
+        }
+        updateSidebarState();
+      };
+
+      closeBtn?.addEventListener("click", () => closeSidebar(true));
+      sidebarBackdrop?.addEventListener("click", () => closeSidebar(true));
+      sidebar?.querySelectorAll("a").forEach((link) =>
+        link.addEventListener("click", () => closeSidebar()),
+      );
       document.addEventListener("keydown", (event) => {
-        if (event.key === "Escape") closeSidebar();
+        if (event.key === "Escape" && sidebar?.classList.contains("open")) {
+          closeSidebar(true);
+        }
       });
+      sidebarMedia.addEventListener("change", applySidebarLayout);
+      applySidebarLayout();
 
       const logoutLink = document.querySelector(".logout-btn");
       if (logoutLink instanceof HTMLAnchorElement) logoutLink.addEventListener("click", async (event) => {
@@ -357,8 +442,28 @@ const user = auth?.user || { full_name: "Administrator", role: "admin" };
     position: sticky;
     top: 0;
     height: 100vh;
+    overflow: hidden;
     z-index: 100;
-    transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    transition:
+      width 0.3s cubic-bezier(0.16, 1, 0.3, 1),
+      flex-basis 0.3s cubic-bezier(0.16, 1, 0.3, 1),
+      transform 0.3s cubic-bezier(0.16, 1, 0.3, 1),
+      visibility 0s linear;
+  }
+
+  .admin-shell.sidebar-collapsed .admin-sidebar {
+    width: 0;
+    min-width: 0;
+    flex-basis: 0;
+    transform: translateX(-100%);
+    visibility: hidden;
+    pointer-events: none;
+    border-right-width: 0;
+    transition:
+      width 0.3s cubic-bezier(0.16, 1, 0.3, 1),
+      flex-basis 0.3s cubic-bezier(0.16, 1, 0.3, 1),
+      transform 0.3s cubic-bezier(0.16, 1, 0.3, 1),
+      visibility 0s linear 0.3s;
   }
 
   .sidebar-brand {
@@ -427,6 +532,21 @@ const user = auth?.user || { full_name: "Administrator", role: "admin" };
     flex-direction: column;
     gap: 0.35rem;
     overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.15) transparent;
+
+    &::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    &::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    &::-webkit-scrollbar-thumb {
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.15);
+    }
   }
 
   .nav-section-title {
@@ -579,11 +699,30 @@ const user = auth?.user || { full_name: "Administrator", role: "admin" };
   }
 
   .mobile-toggle-btn {
-    display: none;
-    background: transparent;
-    border: none;
+    display: inline-flex;
+    width: 2.75rem;
+    height: 2.75rem;
+    flex: 0 0 2.75rem;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 9px;
+    background: rgba(255, 255, 255, 0.04);
     color: #e5e7eb;
     cursor: pointer;
+    transition:
+      background 0.18s ease,
+      border-color 0.18s ease;
+
+    &:hover {
+      background: rgba(255, 255, 255, 0.09);
+      border-color: rgba(255, 255, 255, 0.2);
+    }
+
+    &:focus-visible {
+      outline: 2px solid $green;
+      outline-offset: 2px;
+    }
   }
 
   .topbar-page-title {
@@ -640,7 +779,7 @@ const user = auth?.user || { full_name: "Administrator", role: "admin" };
   .admin-content {
     flex: 1;
     padding: clamp(1rem, 2.2vw, 2rem);
-    max-width: 1500px;
+    max-width: none;
     width: 100%;
     min-width: 0;
     margin: 0 auto;
@@ -669,9 +808,13 @@ const user = auth?.user || { full_name: "Administrator", role: "admin" };
       top: 0;
       bottom: 0;
       width: min(17rem, calc(100vw - 3rem));
+      min-width: 0;
       flex-basis: auto;
       transform: translateX(-100%);
       height: 100dvh;
+      visibility: visible;
+      pointer-events: auto;
+      border-right-width: 1px;
     }
 
     .admin-sidebar.open {
@@ -683,17 +826,16 @@ const user = auth?.user || { full_name: "Administrator", role: "admin" };
       display: block;
       position: fixed;
       inset: 0;
-      z-index: 90;
+      z-index: 40;
+      width: 100%;
+      height: 100%;
       border: 0;
+      padding: 0;
       background: rgba(0, 0, 0, 0.55);
       cursor: pointer;
     }
 
     .mobile-close-btn {
-      display: block;
-    }
-
-    .mobile-toggle-btn {
       display: block;
     }
 
@@ -719,6 +861,27 @@ const user = auth?.user || { full_name: "Administrator", role: "admin" };
 
     .topbar-page-title {
       font-size: clamp(1rem, 5vw, 1.25rem);
+    }
+  }
+
+  :global(.metric-card),
+  :global(.stat-card),
+  :global(.retention-card),
+  :global(.action-bar-card),
+  :global(.table-card),
+  :global(.table-container),
+  :global(.filter-card),
+  :global(.header-intro),
+  :global(.quick-banner) {
+    height: fit-content;
+    min-height: 0;
+    box-sizing: border-box;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .admin-sidebar,
+    .mobile-toggle-btn {
+      transition: none;
     }
   }
 </style>

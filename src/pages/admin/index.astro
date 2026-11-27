@@ -1,9 +1,52 @@
 ---
 import AdminLayout from "../../layouts/AdminLayout.astro";
-import { readStore, getTicketMetrics } from "../../lib/ticketing-store.js";
+import {
+  getEventTicketAnalytics,
+  readStore,
+} from "../../lib/ticketing-store.js";
 
 const store = await readStore();
-const metrics = await getTicketMetrics();
+const ticketColor = (index: number) =>
+  `hsl(${Math.round((index * 137.508) % 360)} 70% 55%)`;
+const ticketAnalyticsEvents = getEventTicketAnalytics(store).map((event) => ({
+  ...event,
+  ticketTypes: event.ticketTypes.map((ticketType, index) => ({
+    ...ticketType,
+    color: ticketColor(index),
+  })),
+}));
+const selectedTicketEvent = ticketAnalyticsEvents[0] || null;
+function getTicketPieSlices(
+  event: (typeof ticketAnalyticsEvents)[number] | null,
+) {
+  if (!event || event.totalIssued <= 0) return [];
+
+  const center = 100;
+  const radius = 82;
+  const fullCircle = Math.PI * 2;
+  let startAngle = -Math.PI / 2;
+
+  return event.ticketTypes.map((ticketType) => {
+    const sweep = (ticketType.count / event.totalIssued) * fullCircle;
+    let path: string;
+
+    if (sweep >= fullCircle - 0.000001) {
+      path = `M ${center} ${center - radius} A ${radius} ${radius} 0 1 1 ${center} ${center + radius} A ${radius} ${radius} 0 1 1 ${center} ${center - radius} Z`;
+    } else {
+      const startX = center + radius * Math.cos(startAngle);
+      const startY = center + radius * Math.sin(startAngle);
+      const endAngle = startAngle + sweep;
+      const endX = center + radius * Math.cos(endAngle);
+      const endY = center + radius * Math.sin(endAngle);
+      const largeArc = sweep > Math.PI ? 1 : 0;
+      path = `M ${center} ${center} L ${startX.toFixed(3)} ${startY.toFixed(3)} A ${radius} ${radius} 0 ${largeArc} 1 ${endX.toFixed(3)} ${endY.toFixed(3)} Z`;
+      startAngle = endAngle;
+    }
+
+    return { ...ticketType, path };
+  });
+}
+const selectedTicketPieSlices = getTicketPieSlices(selectedTicketEvent);
 const ticketTypes = store.ticket_types as {
   id: string | number;
   name?: string | null;
@@ -40,14 +83,6 @@ const confirmedRevenue = paidOrders.reduce(
 const uniqueConfirmedBuyers = new Set(
   paidOrders.map((o: { email: string }) => o.email.toLowerCase().trim()),
 ).size;
-
-// Category breakdowns
-const studentTickets = store.tickets.filter((t: { category?: string | null }) =>
-  t.category?.toLowerCase().includes("student"),
-);
-const proTickets = store.tickets.filter((t: { category?: string | null }) =>
-  t.category?.toLowerCase().includes("professional"),
-);
 
 const studentRevenue = paidOrders
   .filter(
@@ -172,31 +207,6 @@ const recentPaymentAttempts = [
         </div>
       </div>
 
-      <!-- Card 2: Tickets Issued -->
-      <div class="metric-card">
-        <div class="metric-header">
-          <span class="metric-label">Total Tickets Issued</span>
-          <svg
-            class="metric-icon"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-          >
-            <path
-              d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"
-            ></path>
-            <path d="M13 5v2"></path><path d="M13 17v2"></path>
-          </svg>
-        </div>
-        <div class="metric-value">{store.tickets.length}</div>
-        <div class="metric-footer text-muted">
-          <span>{studentTickets.length} Student</span>
-          <span class="dot-separator">•</span>
-          <span>{proTickets.length} Professional</span>
-        </div>
-      </div>
-
       <!-- Card 4: Pending / Failed Pipeline -->
       <div class="metric-card">
         <div class="metric-header">
@@ -220,6 +230,190 @@ const recentPaymentAttempts = [
       </div>
     </section>
 
+    <div class="ticket-analytics-row">
+    <!-- Card 2: Tickets Issued -->
+    <div class="metric-card">
+      <div class="metric-header">
+        <span class="metric-label">Tickets Issued</span>
+        <svg
+          class="metric-icon"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+        >
+          <path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"></path>
+          <path d="M13 5v2"></path>
+          <path d="M13 17v2"></path>
+        </svg>
+      </div>
+      <div class="metric-value" data-ticket-total>
+        {selectedTicketEvent?.totalIssued || 0}
+      </div>
+      <div
+        class="ticket-analytics"
+        data-ticket-analytics-panel
+        data-ticket-events={JSON.stringify(ticketAnalyticsEvents)}
+        data-ticket-event-index="0"
+      >
+        <div class="ticket-chart-layout">
+          <svg
+            class="ticket-pie"
+            viewBox="0 0 200 200"
+            role="img"
+            aria-labelledby="ticket-pie-title"
+            data-ticket-pie
+            hidden={!selectedTicketEvent?.totalIssued}
+          >
+            <title id="ticket-pie-title" data-ticket-pie-title>
+                {selectedTicketEvent
+                  ? `${selectedTicketEvent.eventName} ticket breakdown`
+                  : "Ticket breakdown"}
+              </title>
+            {selectedTicketPieSlices.map((slice) => (
+              <path
+                d={slice.path}
+                fill={slice.color}
+                stroke="#000000"
+                stroke-width="2"
+                aria-label={`${slice.name}: ${slice.count} tickets`}
+              />
+            ))}
+          </svg>
+          <ul
+            class="ticket-breakdown-legend"
+            data-ticket-legend
+            hidden={!selectedTicketEvent?.totalIssued}
+          >
+            {selectedTicketEvent?.ticketTypes.map((ticketType) => (
+              <li class="ticket-legend-item">
+                <span
+                  class="ticket-legend-swatch"
+                  style={`--ticket-color: ${ticketType.color}`}
+                  aria-hidden="true"
+                />
+                <span class="ticket-legend-label">
+                  <span class="ticket-legend-name">{ticketType.name}</span>
+                  <span class="ticket-legend-value">
+                    {ticketType.count.toLocaleString()} (
+                    {Math.round(
+                      (ticketType.count /
+                        (selectedTicketEvent?.totalIssued || 1)) *
+                        100,
+                    )}
+                    %)
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p
+            class="ticket-chart-empty"
+            data-ticket-empty
+            hidden={Boolean(selectedTicketEvent?.totalIssued)}
+          >
+            {selectedTicketEvent
+              ? "No issued tickets for this event yet."
+              : "No events available."}
+          </p>
+        </div>
+        <div
+          class="ticket-event-navigation"
+          role="group"
+          aria-label="Event ticket analytics"
+        >
+          <button
+            class="ticket-event-button"
+            type="button"
+            data-ticket-event-previous
+            aria-label="Previous event"
+            disabled
+          >
+            ←
+          </button>
+          <div class="ticket-event-label" aria-live="polite">
+            <span class="ticket-event-name" data-ticket-event-name>
+              {selectedTicketEvent?.eventName || "No events available"}
+            </span>
+            <span class="ticket-event-total" data-ticket-event-total>
+              {selectedTicketEvent
+                ? `${selectedTicketEvent.totalIssued.toLocaleString()} ${selectedTicketEvent.totalIssued === 1 ? "ticket" : "tickets"} issued`
+                : ""}
+            </span>
+          </div>
+          <button
+            class="ticket-event-button"
+            type="button"
+            data-ticket-event-next
+            aria-label="Next event"
+            disabled={ticketAnalyticsEvents.length < 2}
+          >
+            →
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <section class="metric-card ticket-timeline-card" data-ticket-timeline-panel>
+      <div class="ticket-timeline-heading">
+        <div>
+          <h2 class="ticket-timeline-title">Ticket Purchase Timeline</h2>
+          <p class="ticket-timeline-event" data-ticket-timeline-event>
+            {selectedTicketEvent?.eventName || "No events available"}
+          </p>
+        </div>
+        <span class="ticket-timeline-timezone">EAT</span>
+      </div>
+      <div class="ticket-timeline-chart" data-ticket-timeline-chart>
+        <svg
+          class="ticket-timeline-svg"
+          viewBox="0 0 640 300"
+          role="group"
+          aria-labelledby="ticket-timeline-title"
+          data-ticket-timeline-svg
+          hidden={!selectedTicketEvent?.timeline.length}
+        >
+          <title id="ticket-timeline-title" data-ticket-timeline-title>
+            {selectedTicketEvent
+              ? `${selectedTicketEvent.eventName} ticket purchases by date`
+              : "Ticket purchases by date"}
+          </title>
+          <defs>
+            <linearGradient
+              id="ticketTimelineAreaGradient"
+              x1="0"
+              y1="0"
+              x2="0"
+              y2="1"
+            >
+              <stop offset="0%" stop-color="#6C2BD9" stop-opacity="0.34" />
+              <stop offset="100%" stop-color="#6C2BD9" stop-opacity="0.02" />
+            </linearGradient>
+          </defs>
+          <g data-ticket-timeline-plot></g>
+        </svg>
+        <p
+          class="ticket-timeline-empty"
+          data-ticket-timeline-empty
+          hidden={Boolean(selectedTicketEvent?.timeline.length)}
+        >
+          {selectedTicketEvent?.totalIssued
+            ? "Purchase dates are unavailable for this event."
+            : selectedTicketEvent
+              ? "No ticket purchases for this event yet."
+              : "No events available."}
+        </p>
+        <div
+          class="ticket-timeline-tooltip"
+          id="ticketTimelineTooltip"
+          data-ticket-timeline-tooltip
+          role="tooltip"
+          hidden
+        ></div>
+      </div>
+    </section>
+    </div>
+
     <!-- TWO-COLUMN TABLES GRID -->
     <div class="tables-grid">
       <!-- RECENT CONFIRMED ORDERS -->
@@ -231,9 +425,9 @@ const recentPaymentAttempts = [
               Verified payments with active ticket codes issued
             </p>
           </div>
-          <a href="/admin/tickets?status=paid" class="view-all-link"
-            >View All ({paidOrders.length})</a
-          >
+          <a href="/admin/tickets?status=paid" class="view-all-link">
+            View All ({paidOrders.length})
+          </a>
         </div>
 
         <div class="table-responsive">
@@ -249,45 +443,43 @@ const recentPaymentAttempts = [
               </tr>
             </thead>
             <tbody>
-              {
-                recentPurchases.length === 0 ? (
+              {recentPurchases.length === 0 ? (
+                <tr>
+                  <td colspan="6" class="empty-state">
+                    No confirmed ticket purchases recorded yet.
+                  </td>
+                </tr>
+              ) : (
+                recentPurchases.map((order) => (
                   <tr>
-                    <td colspan="6" class="empty-state">
-                      No confirmed ticket purchases recorded yet.
+                    <td class="font-mono text-bold">{order.id}</td>
+                    <td>
+                      <div class="buyer-name">{order.buyer_name}</div>
+                      <div class="buyer-email">{order.email}</div>
+                    </td>
+                    <td>
+                      <span
+                        class={`tier-pill ${order.category.toLowerCase().includes("student") ? "student-pill" : "pro-pill"}`}
+                      >
+                        {order.category}
+                      </span>
+                    </td>
+                    <td class="font-mono">
+                      KES {order.amount.toLocaleString()}
+                    </td>
+                    <td>
+                      <div class="codes-list">
+                        {order.ticketCodes.map((code: string) => (
+                          <span class="code-badge">{code}</span>
+                        ))}
+                      </div>
+                    </td>
+                    <td>
+                      <span class="status-badge paid-badge">Paid</span>
                     </td>
                   </tr>
-                ) : (
-                  recentPurchases.map((order) => (
-                    <tr>
-                      <td class="font-mono text-bold">{order.id}</td>
-                      <td>
-                        <div class="buyer-name">{order.buyer_name}</div>
-                        <div class="buyer-email">{order.email}</div>
-                      </td>
-                      <td>
-                        <span
-                          class={`tier-pill ${order.category.toLowerCase().includes("student") ? "student-pill" : "pro-pill"}`}
-                        >
-                          {order.category}
-                        </span>
-                      </td>
-                      <td class="font-mono">
-                        KES {order.amount.toLocaleString()}
-                      </td>
-                      <td>
-                        <div class="codes-list">
-                          {order.ticketCodes.map((code: string) => (
-                            <span class="code-badge">{code}</span>
-                          ))}
-                        </div>
-                      </td>
-                      <td>
-                        <span class="status-badge paid-badge">Paid</span>
-                      </td>
-                    </tr>
-                  ))
-                )
-              }
+                ))
+              )}
             </tbody>
           </table>
         </div>
@@ -302,7 +494,9 @@ const recentPaymentAttempts = [
               Daraja M-Pesa, Card & Pesapal verification logs
             </p>
           </div>
-          <a href="/admin/orders" class="view-all-link">View Ledger</a>
+          <a href="/admin/orders" class="view-all-link">
+            View Ledger
+          </a>
         </div>
 
         <div class="table-responsive">
@@ -317,49 +511,45 @@ const recentPaymentAttempts = [
               </tr>
             </thead>
             <tbody>
-              {
-                recentPaymentAttempts.length === 0 ? (
+              {recentPaymentAttempts.length === 0 ? (
+                <tr>
+                  <td colspan="5" class="empty-state">
+                    No payment attempts logged.
+                  </td>
+                </tr>
+              ) : (
+                recentPaymentAttempts.map((payment) => (
                   <tr>
-                    <td colspan="5" class="empty-state">
-                      No payment attempts logged.
+                    <td>
+                      <div class="font-mono text-bold">{payment.orderRef}</div>
+                      <div class="text-xs text-muted font-mono">
+                        {payment.provider_reference}
+                      </div>
+                    </td>
+                    <td>
+                      <span class="provider-tag">
+                        {payment.provider.toUpperCase()}
+                      </span>
+                    </td>
+                    <td class="font-mono">
+                      KES {payment.amount?.toLocaleString() || "0"}
+                    </td>
+                    <td>
+                      <span
+                        class={`status-badge ${payment.status === "paid" ? "paid-badge" : payment.status === "pending" ? "pending-badge" : "failed-badge"}`}
+                      >
+                        {payment.status}
+                      </span>
+                    </td>
+                    <td class="text-xs text-muted">
+                      {new Date(payment.created_at).toLocaleTimeString(
+                        "en-KE",
+                        { hour: "2-digit", minute: "2-digit" },
+                      )}
                     </td>
                   </tr>
-                ) : (
-                  recentPaymentAttempts.map((payment) => (
-                    <tr>
-                      <td>
-                        <div class="font-mono text-bold">
-                          {payment.orderRef}
-                        </div>
-                        <div class="text-xs text-muted font-mono">
-                          {payment.provider_reference}
-                        </div>
-                      </td>
-                      <td>
-                        <span class="provider-tag">
-                          {payment.provider.toUpperCase()}
-                        </span>
-                      </td>
-                      <td class="font-mono">
-                        KES {payment.amount?.toLocaleString() || "0"}
-                      </td>
-                      <td>
-                        <span
-                          class={`status-badge ${payment.status === "paid" ? "paid-badge" : payment.status === "pending" ? "pending-badge" : "failed-badge"}`}
-                        >
-                          {payment.status}
-                        </span>
-                      </td>
-                      <td class="text-xs text-muted">
-                        {new Date(payment.created_at).toLocaleTimeString(
-                          "en-KE",
-                          { hour: "2-digit", minute: "2-digit" },
-                        )}
-                      </td>
-                    </tr>
-                  ))
-                )
-              }
+                ))
+              )}
             </tbody>
           </table>
         </div>
@@ -367,6 +557,398 @@ const recentPaymentAttempts = [
     </div>
   </div>
 </AdminLayout>
+
+<script>
+  function getTicketSlicePath(startAngle, sweep) {
+    const center = 100;
+    const radius = 82;
+    const fullCircle = Math.PI * 2;
+
+    if (sweep >= fullCircle - 0.000001) {
+      return `M ${center} ${center - radius} A ${radius} ${radius} 0 1 1 ${center} ${center + radius} A ${radius} ${radius} 0 1 1 ${center} ${center - radius} Z`;
+    }
+
+    const startX = center + radius * Math.cos(startAngle);
+    const startY = center + radius * Math.sin(startAngle);
+    const endAngle = startAngle + sweep;
+    const endX = center + radius * Math.cos(endAngle);
+    const endY = center + radius * Math.sin(endAngle);
+    const largeArc = sweep > Math.PI ? 1 : 0;
+
+    return `M ${center} ${center} L ${startX.toFixed(3)} ${startY.toFixed(3)} A ${radius} ${radius} 0 ${largeArc} 1 ${endX.toFixed(3)} ${endY.toFixed(3)} Z`;
+  }
+
+  const ticketTimelineSvgNamespace = "http://www.w3.org/2000/svg";
+  const ticketTimelineWidth = 640;
+  const ticketTimelineHeight = 300;
+
+  function createTicketTimelineNode(tagName, attributes = {}) {
+    const node = document.createElementNS(ticketTimelineSvgNamespace, tagName);
+    Object.entries(attributes).forEach(([name, value]) => {
+      node.setAttribute(name, String(value));
+    });
+    return node;
+  }
+
+  function formatTicketTimelineDate(dateKey, long = false) {
+    const date = new Date(`${dateKey}T12:00:00+03:00`);
+    const options = long
+      ? { day: "numeric", month: "long", year: "numeric" }
+      : { day: "numeric", month: "short" };
+    return new Intl.DateTimeFormat("en-KE", {
+      ...options,
+      timeZone: "Africa/Nairobi",
+    }).format(date);
+  }
+
+  function getTicketTimelineCurve(points) {
+    if (points.length === 0) return "";
+    if (points.length === 1) return `M ${points[0].x} ${points[0].y}`;
+
+    let path = `M ${points[0].x} ${points[0].y}`;
+    for (let index = 0; index < points.length - 1; index += 1) {
+      const current = points[index];
+      const next = points[index + 1];
+      const previous = points[index - 1] || current;
+      const following = points[index + 2] || next;
+      const firstControlX = current.x + (next.x - previous.x) / 6;
+      const firstControlY = current.y + (next.y - previous.y) / 6;
+      const secondControlX = next.x - (following.x - current.x) / 6;
+      const secondControlY = next.y - (following.y - current.y) / 6;
+      path += ` C ${firstControlX} ${firstControlY}, ${secondControlX} ${secondControlY}, ${next.x} ${next.y}`;
+    }
+
+    return path;
+  }
+
+  function renderTicketTimeline(panel, event) {
+    if (!panel) return;
+
+    const svg = panel.querySelector("[data-ticket-timeline-svg]");
+    const plot = panel.querySelector("[data-ticket-timeline-plot]");
+    const emptyState = panel.querySelector("[data-ticket-timeline-empty]");
+    const eventLabel = panel.querySelector("[data-ticket-timeline-event]");
+    const title = panel.querySelector("[data-ticket-timeline-title]");
+    const tooltip = panel.querySelector("[data-ticket-timeline-tooltip]");
+    const chart = panel.querySelector("[data-ticket-timeline-chart]");
+    if (!svg || !plot || !emptyState) return;
+
+    const timeline = Array.isArray(event?.timeline)
+      ? event.timeline
+          .filter(
+            (entry) =>
+              /^\d{4}-\d{2}-\d{2}$/.test(entry.date) &&
+              Number.isInteger(entry.count) &&
+              entry.count > 0,
+          )
+          .slice()
+          .sort((a, b) => a.date.localeCompare(b.date))
+      : [];
+    plot.replaceChildren();
+    if (tooltip) tooltip.hidden = true;
+    if (eventLabel) {
+      eventLabel.textContent = event?.eventName || "No events available";
+    }
+    if (title) {
+      title.textContent = event
+        ? `${event.eventName} ticket purchases by date`
+        : "Ticket purchases by date";
+    }
+    if (svg) {
+      svg.setAttribute(
+        "aria-label",
+        event
+          ? `${event.eventName} ticket purchases by date`
+          : "Ticket purchases by date",
+      );
+    }
+
+    if (timeline.length === 0) {
+      emptyState.textContent = event
+        ? event.totalIssued > 0
+          ? "Purchase dates are unavailable for this event."
+          : "No ticket purchases for this event yet."
+        : "No events available.";
+      emptyState.hidden = false;
+      svg.hidden = true;
+      return;
+    }
+
+    emptyState.hidden = true;
+    svg.hidden = false;
+
+    const left = 52;
+    const right = 20;
+    const top = 18;
+    const bottom = 54;
+    const plotWidth = ticketTimelineWidth - left - right;
+    const plotHeight = ticketTimelineHeight - top - bottom;
+    const baseline = top + plotHeight;
+    const highestCount = Math.max(...timeline.map((entry) => entry.count));
+    const tickStep = Math.max(1, Math.ceil(highestCount / 4));
+    const yMaximum = tickStep * 4;
+
+    for (let tick = 0; tick <= 4; tick += 1) {
+      const count = tick * tickStep;
+      const y = baseline - (count / yMaximum) * plotHeight;
+      const gridline = createTicketTimelineNode("line", {
+        x1: left,
+        y1: y,
+        x2: ticketTimelineWidth - right,
+        y2: y,
+        stroke: tick === 0 ? "rgba(255,255,255,0.2)" : "rgba(255,255,255,0.09)",
+        "stroke-width": 1,
+      });
+      const label = createTicketTimelineNode("text", {
+        x: left - 11,
+        y: y + 4,
+        fill: "#9ca3af",
+        "font-size": 11,
+        "text-anchor": "end",
+      });
+      label.textContent = String(count);
+      plot.append(gridline, label);
+    }
+
+    const points = timeline.map((entry, index) => ({
+      ...entry,
+      x:
+        timeline.length === 1
+          ? left + plotWidth / 2
+          : left + (index * plotWidth) / (timeline.length - 1),
+      y: baseline - (entry.count / yMaximum) * plotHeight,
+    }));
+    const linePath = getTicketTimelineCurve(points);
+    const firstPoint = points[0];
+    const lastPoint = points[points.length - 1];
+    const area = createTicketTimelineNode("path", {
+      d: `${linePath} L ${lastPoint.x} ${baseline} L ${firstPoint.x} ${baseline} Z`,
+      fill: "url(#ticketTimelineAreaGradient)",
+    });
+    const line = createTicketTimelineNode("path", {
+      d: linePath,
+      fill: "none",
+      stroke: "#6C2BD9",
+      "stroke-width": 3,
+      "stroke-linecap": "round",
+      "stroke-linejoin": "round",
+      "vector-effect": "non-scaling-stroke",
+    });
+    plot.append(area, line);
+
+    points.forEach((point) => {
+      const formattedDate = formatTicketTimelineDate(point.date, true);
+      const pointLabel = `${formattedDate} · ${point.count} ticket${point.count === 1 ? "" : "s"} purchased`;
+      const circle = createTicketTimelineNode("circle", {
+        class: "ticket-timeline-data-point",
+        cx: point.x,
+        cy: point.y,
+        r: 5,
+        fill: "#121528",
+        stroke: "#6C2BD9",
+        "stroke-width": 3,
+        tabindex: 0,
+        role: "img",
+        "aria-describedby": "ticketTimelineTooltip",
+        "aria-label": pointLabel,
+      });
+      const nativeTooltip = createTicketTimelineNode("title");
+      nativeTooltip.textContent = pointLabel;
+      circle.appendChild(nativeTooltip);
+
+      const showTooltip = () => {
+        if (!tooltip || !chart) return;
+        const svgBounds = svg.getBoundingClientRect();
+        const chartBounds = chart.getBoundingClientRect();
+        if (!chartBounds.width || !svgBounds.width) return;
+
+        tooltip.textContent = pointLabel;
+        const pointX =
+          svgBounds.left -
+          chartBounds.left +
+          (point.x / ticketTimelineWidth) * svgBounds.width;
+        const pointY =
+          svgBounds.top -
+          chartBounds.top +
+          (point.y / ticketTimelineHeight) * svgBounds.height;
+        const inset = Math.min(110, chartBounds.width / 2);
+        tooltip.style.left = `${Math.max(
+          inset,
+          Math.min(chartBounds.width - inset, pointX),
+        )}px`;
+        tooltip.style.top = `${Math.max(44, pointY)}px`;
+        tooltip.hidden = false;
+      };
+
+      circle.addEventListener("pointerenter", showTooltip);
+      circle.addEventListener("pointerleave", () => {
+        if (document.activeElement !== circle && tooltip) tooltip.hidden = true;
+      });
+      circle.addEventListener("focus", showTooltip);
+      circle.addEventListener("blur", () => {
+        if (tooltip) tooltip.hidden = true;
+      });
+      plot.appendChild(circle);
+    });
+
+    const labelCount = Math.min(6, points.length);
+    for (let labelIndex = 0; labelIndex < labelCount; labelIndex += 1) {
+      const pointIndex =
+        labelCount === 1
+          ? 0
+          : Math.round((labelIndex * (points.length - 1)) / (labelCount - 1));
+      const point = points[pointIndex];
+      const dateLabel = createTicketTimelineNode("text", {
+        x: point.x,
+        y: ticketTimelineHeight - 18,
+        fill: "#9ca3af",
+        "font-size": 11,
+        "text-anchor": "middle",
+      });
+      dateLabel.textContent = formatTicketTimelineDate(point.date);
+      plot.appendChild(dateLabel);
+    }
+  }
+
+  function renderTicketAnalytics(panel, events, selectedIndex) {
+    const event = events[selectedIndex] || null;
+    const total = event?.totalIssued || 0;
+    const pie = panel.querySelector("[data-ticket-pie]");
+    const pieTitle = panel.querySelector("[data-ticket-pie-title]");
+    const legend = panel.querySelector("[data-ticket-legend]");
+    const emptyState = panel.querySelector("[data-ticket-empty]");
+    const eventName = panel.querySelector("[data-ticket-event-name]");
+    const eventTotal = panel.querySelector("[data-ticket-event-total]");
+    const ticketTotal = panel
+      .closest(".metric-card")
+      ?.querySelector("[data-ticket-total]");
+    const previous = panel.querySelector("[data-ticket-event-previous]");
+    const next = panel.querySelector("[data-ticket-event-next]");
+
+    panel.dataset.ticketEventIndex = String(selectedIndex);
+    if (ticketTotal) ticketTotal.textContent = total.toLocaleString();
+    if (eventName) {
+      eventName.textContent = event?.eventName || "No events available";
+    }
+    if (eventTotal) {
+      eventTotal.textContent = event
+        ? `${total.toLocaleString()} ${total === 1 ? "ticket" : "tickets"} issued`
+        : "";
+    }
+    if (pieTitle) {
+      pieTitle.textContent = event
+        ? `${event.eventName} ticket breakdown`
+        : "Ticket breakdown";
+    }
+    if (previous) {
+      previous.disabled = !event || events.length < 2 || selectedIndex === 0;
+    }
+    if (next) {
+      next.disabled =
+        !event || events.length < 2 || selectedIndex === events.length - 1;
+    }
+    renderTicketTimeline(
+      panel
+        .closest(".ticket-analytics-row")
+        ?.querySelector("[data-ticket-timeline-panel]"),
+      event,
+    );
+    if (emptyState) {
+      emptyState.textContent = event
+        ? "No issued tickets for this event yet."
+        : "No events available.";
+      emptyState.hidden = total > 0;
+    }
+    if (!pie || !legend) return;
+
+    pie.replaceChildren(pieTitle);
+    legend.replaceChildren();
+    pie.hidden = total === 0;
+    legend.hidden = total === 0;
+    if (!event || total === 0) return;
+
+    let startAngle = -Math.PI / 2;
+    const svgNamespace = "http://www.w3.org/2000/svg";
+    event.ticketTypes.forEach((ticketType) => {
+      const sweep = (ticketType.count / total) * Math.PI * 2;
+      const slice = document.createElementNS(svgNamespace, "path");
+      slice.setAttribute("d", getTicketSlicePath(startAngle, sweep));
+      slice.setAttribute("fill", ticketType.color);
+      slice.setAttribute("stroke", "#000000");
+      slice.setAttribute("stroke-width", "2");
+      slice.setAttribute(
+        "aria-label",
+        `${ticketType.name}: ${ticketType.count} tickets`,
+      );
+      pie.appendChild(slice);
+      startAngle += sweep;
+
+      const item = document.createElement("li");
+      item.className = "ticket-legend-item";
+      const swatch = document.createElement("span");
+      swatch.className = "ticket-legend-swatch";
+      swatch.style.setProperty("--ticket-color", ticketType.color);
+      swatch.setAttribute("aria-hidden", "true");
+      const label = document.createElement("span");
+      label.className = "ticket-legend-label";
+      const name = document.createElement("span");
+      name.className = "ticket-legend-name";
+      name.textContent = ticketType.name;
+      const value = document.createElement("span");
+      value.className = "ticket-legend-value";
+      value.textContent = `${ticketType.count.toLocaleString()} (${Math.round((ticketType.count / total) * 100)}%)`;
+      label.append(name, value);
+      item.append(swatch, label);
+      legend.appendChild(item);
+    });
+
+    pie.setAttribute(
+      "aria-label",
+      `${event.eventName}: ${total.toLocaleString()} tickets issued`,
+    );
+    legend.hidden = false;
+    emptyState.hidden = true;
+  }
+
+  function initTicketAnalytics() {
+    document
+      .querySelectorAll("[data-ticket-analytics-panel]")
+      .forEach((panel) => {
+        if (panel.dataset.analyticsListenersBound) return;
+        panel.dataset.analyticsListenersBound = "true";
+
+        const events = JSON.parse(panel.dataset.ticketEvents || "[]");
+        let selectedIndex = Math.max(
+          0,
+          Math.min(
+            Number(panel.dataset.ticketEventIndex) || 0,
+            events.length - 1,
+          ),
+        );
+
+        const previous = panel.querySelector("[data-ticket-event-previous]");
+        const next = panel.querySelector("[data-ticket-event-next]");
+        previous?.addEventListener("click", () => {
+          selectedIndex = Math.max(0, selectedIndex - 1);
+          renderTicketAnalytics(panel, events, selectedIndex);
+        });
+        next?.addEventListener("click", () => {
+          selectedIndex = Math.min(events.length - 1, selectedIndex + 1);
+          renderTicketAnalytics(panel, events, selectedIndex);
+        });
+
+        renderTicketAnalytics(panel, events, selectedIndex);
+      });
+  }
+
+  if (!document.documentElement.dataset.ticketAnalyticsLifecycleBound) {
+    document.documentElement.dataset.ticketAnalyticsLifecycleBound = "true";
+    document.addEventListener("DOMContentLoaded", initTicketAnalytics);
+    document.addEventListener("astro:page-load", initTicketAnalytics);
+  }
+
+  initTicketAnalytics();
+</script>
 
 <style lang="scss">
   @use "../../styles/partials/combined.scss" as *;
@@ -380,8 +962,9 @@ const recentPaymentAttempts = [
   /* METRICS GRID */
   .metrics-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
     gap: 1.25rem;
+    align-items: stretch;
   }
 
   .metric-card {
@@ -391,6 +974,8 @@ const recentPaymentAttempts = [
     padding: 1.5rem;
     display: flex;
     flex-direction: column;
+    height: 100%;
+    min-width: 0;
     gap: 0.75rem;
     transition:
       transform 0.2s ease,
@@ -415,6 +1000,7 @@ const recentPaymentAttempts = [
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 0.75rem;
   }
 
   .metric-label {
@@ -471,6 +1057,278 @@ const recentPaymentAttempts = [
     display: flex;
     align-items: center;
     gap: 0.5rem;
+    margin-top: auto;
+  }
+
+  .ticket-analytics-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+    gap: 1.25rem;
+    min-width: 0;
+  }
+
+  .ticket-timeline-card {
+    min-width: 0;
+  }
+
+  .ticket-timeline-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+    min-width: 0;
+  }
+
+  .ticket-timeline-title {
+    margin: 0;
+    color: #f3f4f6;
+    font-family: "Space Grotesk", sans-serif;
+    font-size: 1rem;
+    font-weight: 700;
+    line-height: 1.35;
+  }
+
+  .ticket-timeline-event {
+    margin: 0.3rem 0 0;
+    color: #9ca3af;
+    font-size: 0.75rem;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+
+  .ticket-timeline-timezone {
+    flex: 0 0 auto;
+    padding: 0.2rem 0.45rem;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 999px;
+    color: #9ca3af;
+    font-size: 0.65rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+  }
+
+  .ticket-timeline-chart {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    margin-top: 0.5rem;
+  }
+
+  .ticket-timeline-svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+  }
+
+  .ticket-timeline-svg[hidden],
+  .ticket-timeline-empty[hidden],
+  .ticket-timeline-tooltip[hidden] {
+    display: none !important;
+  }
+
+  .ticket-timeline-empty {
+    display: grid;
+    min-height: 17.5rem;
+    place-items: center;
+    margin: 0;
+    padding: 1rem;
+    color: #9ca3af;
+    font-size: 0.85rem;
+    line-height: 1.5;
+    text-align: center;
+  }
+
+  .ticket-timeline-tooltip {
+    position: absolute;
+    z-index: 2;
+    max-width: calc(100% - 1rem);
+    padding: 0.45rem 0.65rem;
+    transform: translate(-50%, -100%);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 8px;
+    background: #0b0d17;
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35);
+    color: #f3f4f6;
+    font-size: 0.72rem;
+    line-height: 1.4;
+    text-align: center;
+    pointer-events: none;
+  }
+
+  :global(.ticket-timeline-data-point) {
+    cursor: pointer;
+    transition: stroke-width 0.15s ease;
+  }
+
+  :global(.ticket-timeline-data-point:hover),
+  :global(.ticket-timeline-data-point:focus-visible) {
+    stroke: #ffffff;
+    stroke-width: 4;
+    outline: none;
+  }
+
+  @media (max-width: 64rem) {
+    .ticket-analytics-row {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  .ticket-analytics {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    gap: 0.75rem;
+    min-width: 0;
+  }
+
+  .ticket-chart-layout {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.75rem;
+    min-width: 0;
+  }
+
+  .ticket-pie {
+    display: block;
+    width: 100%;
+    max-width: 8rem;
+    height: auto;
+    margin: 0 auto;
+    overflow: visible;
+    shape-rendering: geometricPrecision;
+  }
+
+  .ticket-breakdown-legend {
+    display: grid;
+    gap: 0.5rem;
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  :global(.ticket-legend-item) {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.45rem;
+    min-width: 0;
+  }
+
+  :global(.ticket-legend-swatch) {
+    width: 0.75rem;
+    height: 0.75rem;
+    flex: 0 0 0.75rem;
+    margin-top: 0.15rem;
+    border: 1px solid #000;
+    border-radius: 2px;
+    background: var(--ticket-color);
+  }
+
+  :global(.ticket-legend-label) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: 0.6rem;
+    width: 100%;
+    min-width: 0;
+    color: #d1d5db;
+    font-size: 0.72rem;
+    line-height: 1.4;
+    white-space: nowrap;
+  }
+
+  :global(.ticket-legend-name) {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  :global(.ticket-legend-value) {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .ticket-chart-empty {
+    grid-column: 1 / -1;
+    margin: 0;
+    padding: 1.25rem 0.5rem;
+    color: #9ca3af;
+    font-size: 0.8rem;
+    text-align: center;
+  }
+
+  .ticket-pie[hidden],
+  .ticket-breakdown-legend[hidden],
+  .ticket-chart-empty[hidden] {
+    display: none !important;
+  }
+
+  .ticket-event-navigation {
+    display: grid;
+    grid-template-columns: 2.5rem minmax(0, 1fr) 2.5rem;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: auto;
+    padding: 0.75rem 0.25rem 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  .ticket-event-button {
+    display: inline-flex;
+    width: 2.5rem;
+    height: 2.5rem;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.05);
+    color: #f3f4f6;
+    font-size: 1.15rem;
+    cursor: pointer;
+    transition:
+      background 0.18s ease,
+      opacity 0.18s ease;
+
+    &:hover:not(:disabled) {
+      background: rgba(255, 255, 255, 0.12);
+    }
+
+    &:focus-visible {
+      outline: 2px solid $green;
+      outline-offset: 2px;
+    }
+
+    &:disabled {
+      cursor: not-allowed;
+      opacity: 0.35;
+    }
+  }
+
+  .ticket-event-label {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+
+  .ticket-event-name {
+    max-width: 100%;
+    color: #f3f4f6;
+    font-size: 0.75rem;
+    font-weight: 700;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+
+  .ticket-event-total {
+    color: #9ca3af;
+    font-size: 0.68rem;
+    line-height: 1.35;
   }
 
   .dot-separator {
@@ -583,6 +1441,7 @@ const recentPaymentAttempts = [
     display: grid;
     grid-template-columns: 1.35fr 1fr;
     gap: 1.5rem;
+    align-items: start;
 
     @media (max-width: 1100px) {
       grid-template-columns: 1fr;
