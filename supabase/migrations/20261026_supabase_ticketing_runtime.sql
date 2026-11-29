@@ -11,6 +11,8 @@ CREATE TABLE IF NOT EXISTS events (
   starts_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   ends_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   status TEXT NOT NULL DEFAULT 'published' CHECK (status IN ('draft', 'published', 'archived')),
+  people_section_heading TEXT,
+  people_section_description TEXT,
   speakers JSONB NOT NULL DEFAULT '[]'::jsonb,
   partners JSONB NOT NULL DEFAULT '[]'::jsonb,
   incentives JSONB NOT NULL DEFAULT '[]'::jsonb,
@@ -154,6 +156,8 @@ ALTER TABLE IF EXISTS events
   ADD COLUMN IF NOT EXISTS speakers JSONB NOT NULL DEFAULT '[]'::jsonb,
   ADD COLUMN IF NOT EXISTS partners JSONB NOT NULL DEFAULT '[]'::jsonb,
   ADD COLUMN IF NOT EXISTS incentives JSONB NOT NULL DEFAULT '[]'::jsonb,
+  ADD COLUMN IF NOT EXISTS people_section_heading TEXT,
+  ADD COLUMN IF NOT EXISTS people_section_description TEXT,
   ADD COLUMN IF NOT EXISTS archived_at TIMESTAMPTZ,
   ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW();
 

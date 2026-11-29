@@ -713,6 +713,32 @@ const totalSoldAcrossAll = events.reduce((sum, e) => sum + e.totalSold, 0);
             <span class="summary-hint">Click to expand</span>
           </summary>
           <div class="details-body">
+            <div class="form-row grid-2">
+              <div class="form-group">
+                <label for="peopleSectionHeading" class="form-label"
+                  >Section Heading</label
+                >
+                <input
+                  type="text"
+                  id="peopleSectionHeading"
+                  name="people_section_heading"
+                  placeholder="e.g. Featured Musicians"
+                  class="form-input"
+                />
+              </div>
+              <div class="form-group">
+                <label for="peopleSectionDescription" class="form-label"
+                  >Section Description</label
+                >
+                <textarea
+                  id="peopleSectionDescription"
+                  name="people_section_description"
+                  rows="3"
+                  placeholder="Meet the incredible people taking the stage."
+                  class="form-textarea"
+                ></textarea>
+              </div>
+            </div>
             <div class="section-title-with-btn">
               <p class="form-section-sub">
                 Showcase keynotes and panelists on the public event page.
@@ -2123,6 +2149,14 @@ const totalSoldAcrossAll = events.reduce((sum, e) => sum + e.totalSold, 0);
         (
           document.getElementById("eventHighlights") as HTMLTextAreaElement
         ).value = event.highlights || "";
+        (
+          document.getElementById("peopleSectionHeading") as HTMLInputElement
+        ).value =
+          event.people_section_heading || "";
+        (
+          document.getElementById("peopleSectionDescription") as HTMLTextAreaElement
+        ).value =
+          event.people_section_description || "";
         cardImageInput.value = event.card_image || "";
         if (cardImageStatus) {
           cardImageStatus.textContent = event.card_image
@@ -2237,6 +2271,12 @@ const totalSoldAcrossAll = events.reduce((sum, e) => sum + e.totalSold, 0);
     ).value.trim();
     const poster = (
       document.getElementById("eventPoster") as HTMLInputElement
+    ).value.trim();
+    const peopleSectionHeading = (
+      document.getElementById("peopleSectionHeading") as HTMLInputElement
+    ).value.trim();
+    const peopleSectionDescription = (
+      document.getElementById("peopleSectionDescription") as HTMLTextAreaElement
     ).value.trim();
     const status = (document.getElementById("eventStatus") as HTMLSelectElement)
       .value;
@@ -2447,6 +2487,8 @@ const totalSoldAcrossAll = events.reduce((sum, e) => sum + e.totalSold, 0);
           slug: slug || undefined,
           description,
           highlights,
+          people_section_heading: peopleSectionHeading,
+          people_section_description: peopleSectionDescription,
           venue,
           poster,
           card_image,

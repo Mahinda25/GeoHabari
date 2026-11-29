@@ -231,187 +231,246 @@ const recentPaymentAttempts = [
     </section>
 
     <div class="ticket-analytics-row">
-    <!-- Card 2: Tickets Issued -->
-    <div class="metric-card">
-      <div class="metric-header">
-        <span class="metric-label">Tickets Issued</span>
-        <svg
-          class="metric-icon"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-        >
-          <path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"></path>
-          <path d="M13 5v2"></path>
-          <path d="M13 17v2"></path>
-        </svg>
-      </div>
-      <div class="metric-value" data-ticket-total>
-        {selectedTicketEvent?.totalIssued || 0}
-      </div>
-      <div
-        class="ticket-analytics"
-        data-ticket-analytics-panel
-        data-ticket-events={JSON.stringify(ticketAnalyticsEvents)}
-        data-ticket-event-index="0"
-      >
-        <div class="ticket-chart-layout">
+      <!-- Card 2: Tickets Issued -->
+      <div class="metric-card">
+        <div class="metric-header">
+          <span class="metric-label">Tickets Issued</span>
           <svg
-            class="ticket-pie"
-            viewBox="0 0 200 200"
-            role="img"
-            aria-labelledby="ticket-pie-title"
-            data-ticket-pie
-            hidden={!selectedTicketEvent?.totalIssued}
+            class="metric-icon"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
           >
-            <title id="ticket-pie-title" data-ticket-pie-title>
+            <path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"></path>
+            <path d="M13 5v2"></path>
+            <path d="M13 17v2"></path>
+          </svg>
+        </div>
+        <div class="metric-value" data-ticket-total>
+          {selectedTicketEvent?.totalIssued || 0}
+        </div>
+        <div
+          class="ticket-analytics"
+          data-ticket-analytics-panel
+          data-ticket-events={JSON.stringify(ticketAnalyticsEvents)}
+          data-ticket-event-index="0"
+        >
+          <div class="ticket-chart-layout">
+            <svg
+              class="ticket-pie"
+              viewBox="0 0 200 200"
+              role="img"
+              aria-labelledby="ticket-pie-title"
+              data-ticket-pie
+              hidden={!selectedTicketEvent?.totalIssued}
+            >
+              <title id="ticket-pie-title" data-ticket-pie-title>
                 {selectedTicketEvent
                   ? `${selectedTicketEvent.eventName} ticket breakdown`
                   : "Ticket breakdown"}
               </title>
-            {selectedTicketPieSlices.map((slice) => (
-              <path
-                d={slice.path}
-                fill={slice.color}
-                stroke="#000000"
-                stroke-width="2"
-                aria-label={`${slice.name}: ${slice.count} tickets`}
-              />
-            ))}
-          </svg>
-          <ul
-            class="ticket-breakdown-legend"
-            data-ticket-legend
-            hidden={!selectedTicketEvent?.totalIssued}
-          >
-            {selectedTicketEvent?.ticketTypes.map((ticketType) => (
-              <li class="ticket-legend-item">
-                <span
-                  class="ticket-legend-swatch"
-                  style={`--ticket-color: ${ticketType.color}`}
-                  aria-hidden="true"
+              {selectedTicketPieSlices.map((slice) => (
+                <path
+                  d={slice.path}
+                  fill={slice.color}
+                  stroke="#000000"
+                  stroke-width="2"
+                  aria-label={`${slice.name}: ${slice.count} tickets`}
                 />
-                <span class="ticket-legend-label">
-                  <span class="ticket-legend-name">{ticketType.name}</span>
-                  <span class="ticket-legend-value">
-                    {ticketType.count.toLocaleString()} (
-                    {Math.round(
-                      (ticketType.count /
-                        (selectedTicketEvent?.totalIssued || 1)) *
-                        100,
-                    )}
-                    %)
+              ))}
+            </svg>
+            <ul
+              class="ticket-breakdown-legend"
+              data-ticket-legend
+              hidden={!selectedTicketEvent?.totalIssued}
+            >
+              {selectedTicketEvent?.ticketTypes.map((ticketType) => (
+                <li class="ticket-legend-item">
+                  <span
+                    class="ticket-legend-swatch"
+                    style={`--ticket-color: ${ticketType.color}`}
+                    aria-hidden="true"
+                  />
+                  <span class="ticket-legend-label">
+                    <span class="ticket-legend-name">{ticketType.name}</span>
+                    <span class="ticket-legend-value">
+                      {ticketType.count.toLocaleString()} (
+                      {Math.round(
+                        (ticketType.count /
+                          (selectedTicketEvent?.totalIssued || 1)) *
+                          100,
+                      )}
+                      %)
+                    </span>
                   </span>
-                </span>
-              </li>
-            ))}
-          </ul>
-          <p
-            class="ticket-chart-empty"
-            data-ticket-empty
-            hidden={Boolean(selectedTicketEvent?.totalIssued)}
-          >
-            {selectedTicketEvent
-              ? "No issued tickets for this event yet."
-              : "No events available."}
-          </p>
-        </div>
-        <div
-          class="ticket-event-navigation"
-          role="group"
-          aria-label="Event ticket analytics"
-        >
-          <button
-            class="ticket-event-button"
-            type="button"
-            data-ticket-event-previous
-            aria-label="Previous event"
-            disabled
-          >
-            ←
-          </button>
-          <div class="ticket-event-label" aria-live="polite">
-            <span class="ticket-event-name" data-ticket-event-name>
-              {selectedTicketEvent?.eventName || "No events available"}
-            </span>
-            <span class="ticket-event-total" data-ticket-event-total>
+                </li>
+              ))}
+            </ul>
+            <p
+              class="ticket-chart-empty"
+              data-ticket-empty
+              hidden={Boolean(selectedTicketEvent?.totalIssued)}
+            >
               {selectedTicketEvent
-                ? `${selectedTicketEvent.totalIssued.toLocaleString()} ${selectedTicketEvent.totalIssued === 1 ? "ticket" : "tickets"} issued`
-                : ""}
-            </span>
+                ? "No issued tickets for this event yet."
+                : "No events available."}
+            </p>
           </div>
-          <button
-            class="ticket-event-button"
-            type="button"
-            data-ticket-event-next
-            aria-label="Next event"
-            disabled={ticketAnalyticsEvents.length < 2}
+          <div
+            class="ticket-event-navigation"
+            role="group"
+            aria-label="Event ticket analytics"
           >
-            →
-          </button>
+            <button
+              class="ticket-event-button"
+              type="button"
+              data-ticket-event-previous
+              aria-label="Previous event"
+              disabled
+            >
+              ←
+            </button>
+            <div class="ticket-event-label" aria-live="polite">
+              <span class="ticket-event-name" data-ticket-event-name>
+                {selectedTicketEvent?.eventName || "No events available"}
+              </span>
+              <span class="ticket-event-total" data-ticket-event-total>
+                {selectedTicketEvent
+                  ? `${selectedTicketEvent.totalIssued.toLocaleString()} ${selectedTicketEvent.totalIssued === 1 ? "ticket" : "tickets"} issued`
+                  : ""}
+              </span>
+            </div>
+            <button
+              class="ticket-event-button"
+              type="button"
+              data-ticket-event-next
+              aria-label="Next event"
+              disabled={ticketAnalyticsEvents.length < 2}
+            >
+              →
+            </button>
+          </div>
         </div>
       </div>
-    </div>
 
-    <section class="metric-card ticket-timeline-card" data-ticket-timeline-panel>
-      <div class="ticket-timeline-heading">
-        <div>
-          <h2 class="ticket-timeline-title">Ticket Purchase Timeline</h2>
-          <p class="ticket-timeline-event" data-ticket-timeline-event>
-            {selectedTicketEvent?.eventName || "No events available"}
-          </p>
+      <section
+        class="metric-card ticket-timeline-card"
+        data-ticket-timeline-panel
+        data-ticket-timeline-events={JSON.stringify(ticketAnalyticsEvents)}
+        data-ticket-timeline-index="0"
+      >
+        <div class="ticket-timeline-heading">
+          <div>
+            <h2 class="ticket-timeline-title">Ticket Purchase Timeline</h2>
+            <div class="ticket-timeline-event-navigation">
+              <button
+                class="ticket-timeline-event-button"
+                type="button"
+                data-ticket-timeline-previous
+                aria-label="Previous timeline event"
+                disabled={ticketAnalyticsEvents.length < 2}
+              >
+                ←
+              </button>
+              <p class="ticket-timeline-event" data-ticket-timeline-event>
+                {selectedTicketEvent?.eventName || "No events available"}
+              </p>
+              <button
+                class="ticket-timeline-event-button"
+                type="button"
+                data-ticket-timeline-next
+                aria-label="Next timeline event"
+                disabled={ticketAnalyticsEvents.length < 2}
+              >
+                →
+              </button>
+            </div>
+          </div>
+          <span class="ticket-timeline-timezone">EAT</span>
         </div>
-        <span class="ticket-timeline-timezone">EAT</span>
-      </div>
-      <div class="ticket-timeline-chart" data-ticket-timeline-chart>
-        <svg
-          class="ticket-timeline-svg"
-          viewBox="0 0 640 300"
-          role="group"
-          aria-labelledby="ticket-timeline-title"
-          data-ticket-timeline-svg
-          hidden={!selectedTicketEvent?.timeline.length}
-        >
-          <title id="ticket-timeline-title" data-ticket-timeline-title>
+        <div class="ticket-timeline-chart" data-ticket-timeline-chart>
+          <svg
+            class="ticket-timeline-svg"
+            viewBox="0 0 640 300"
+            role="group"
+            aria-labelledby="ticket-timeline-title"
+            data-ticket-timeline-svg
+            hidden={!selectedTicketEvent?.timeline.length}
+          >
+            <title id="ticket-timeline-title" data-ticket-timeline-title>
             {selectedTicketEvent
               ? `${selectedTicketEvent.eventName} ticket purchases by date`
               : "Ticket purchases by date"}
           </title>
-          <defs>
-            <linearGradient
-              id="ticketTimelineAreaGradient"
-              x1="0"
-              y1="0"
-              x2="0"
-              y2="1"
+            <defs>
+              <linearGradient
+                id="ticketTimelineAreaGradient"
+                x1="0"
+                y1="0"
+                x2="0"
+                y2="1"
+              >
+                <stop offset="0%" stop-color="#6C2BD9" stop-opacity="0.34" />
+                <stop offset="100%" stop-color="#6C2BD9" stop-opacity="0.02" />
+              </linearGradient>
+            </defs>
+            <g data-ticket-timeline-plot></g>
+          </svg>
+          <p
+            class="ticket-timeline-empty"
+            data-ticket-timeline-empty
+            hidden={Boolean(selectedTicketEvent?.timeline.length)}
+          >
+            {selectedTicketEvent?.totalIssued
+              ? "Purchase dates are unavailable for this event."
+              : selectedTicketEvent
+                ? "No ticket purchases for this event yet."
+                : "No events available."}
+          </p>
+          <div
+            class="ticket-timeline-tooltip"
+            id="ticketTimelineTooltip"
+            data-ticket-timeline-tooltip
+            role="tooltip"
+            hidden
+          ></div>
+          <div
+            class="ticket-event-navigation"
+            role="group"
+            aria-label="Event ticket analytics"
+          >
+            <button
+              class="ticket-event-button"
+              type="button"
+              data-ticket-event-previous
+              aria-label="Previous event"
+              disabled
             >
-              <stop offset="0%" stop-color="#6C2BD9" stop-opacity="0.34" />
-              <stop offset="100%" stop-color="#6C2BD9" stop-opacity="0.02" />
-            </linearGradient>
-          </defs>
-          <g data-ticket-timeline-plot></g>
-        </svg>
-        <p
-          class="ticket-timeline-empty"
-          data-ticket-timeline-empty
-          hidden={Boolean(selectedTicketEvent?.timeline.length)}
-        >
-          {selectedTicketEvent?.totalIssued
-            ? "Purchase dates are unavailable for this event."
-            : selectedTicketEvent
-              ? "No ticket purchases for this event yet."
-              : "No events available."}
-        </p>
-        <div
-          class="ticket-timeline-tooltip"
-          id="ticketTimelineTooltip"
-          data-ticket-timeline-tooltip
-          role="tooltip"
-          hidden
-        ></div>
-      </div>
-    </section>
+              ←
+            </button>
+            <div class="ticket-event-label" aria-live="polite">
+              <span class="ticket-event-name" data-ticket-event-name>
+                {selectedTicketEvent?.eventName || "No events available"}
+              </span>
+              <span class="ticket-event-total" data-ticket-event-total>
+                {selectedTicketEvent
+                  ? `${selectedTicketEvent.totalIssued.toLocaleString()} ${selectedTicketEvent.totalIssued === 1 ? "ticket" : "tickets"} issued`
+                  : ""}
+              </span>
+            </div>
+            <button
+              class="ticket-event-button"
+              type="button"
+              data-ticket-event-next
+              aria-label="Next event"
+              disabled={ticketAnalyticsEvents.length < 2}
+            >
+              →
+            </button>
+          </div>
+        </div>
+      </section>
     </div>
 
     <!-- TWO-COLUMN TABLES GRID -->
@@ -847,12 +906,6 @@ const recentPaymentAttempts = [
       next.disabled =
         !event || events.length < 2 || selectedIndex === events.length - 1;
     }
-    renderTicketTimeline(
-      panel
-        .closest(".ticket-analytics-row")
-        ?.querySelector("[data-ticket-timeline-panel]"),
-      event,
-    );
     if (emptyState) {
       emptyState.textContent = event
         ? "No issued tickets for this event yet."
@@ -938,6 +991,52 @@ const recentPaymentAttempts = [
         });
 
         renderTicketAnalytics(panel, events, selectedIndex);
+      });
+
+    document
+      .querySelectorAll("[data-ticket-timeline-panel]")
+      .forEach((panel) => {
+        if (panel.dataset.timelineListenersBound) return;
+        panel.dataset.timelineListenersBound = "true";
+
+        const events = JSON.parse(panel.dataset.ticketTimelineEvents || "[]");
+        let selectedIndex = Math.max(
+          0,
+          Math.min(
+            Number(panel.dataset.ticketTimelineIndex) || 0,
+            events.length - 1,
+          ),
+        );
+
+        const previous = panel.querySelector("[data-ticket-timeline-previous]");
+        const next = panel.querySelector("[data-ticket-timeline-next]");
+
+        const renderSelectedTimeline = () => {
+          const event = events[selectedIndex] || null;
+          panel.dataset.ticketTimelineIndex = String(selectedIndex);
+          if (previous) {
+            previous.disabled =
+              !event || events.length < 2 || selectedIndex === 0;
+          }
+          if (next) {
+            next.disabled =
+              !event ||
+              events.length < 2 ||
+              selectedIndex === events.length - 1;
+          }
+          renderTicketTimeline(panel, event);
+        };
+
+        previous?.addEventListener("click", () => {
+          selectedIndex = Math.max(0, selectedIndex - 1);
+          renderSelectedTimeline();
+        });
+        next?.addEventListener("click", () => {
+          selectedIndex = Math.min(events.length - 1, selectedIndex + 1);
+          renderSelectedTimeline();
+        });
+
+        renderSelectedTimeline();
       });
   }
 
@@ -1090,11 +1189,42 @@ const recentPaymentAttempts = [
   }
 
   .ticket-timeline-event {
-    margin: 0.3rem 0 0;
+    margin: 0;
     color: #9ca3af;
     font-size: 0.75rem;
     line-height: 1.4;
     overflow-wrap: anywhere;
+    text-align: center;
+  }
+
+  .ticket-timeline-event-navigation {
+    display: grid;
+    grid-template-columns: 1.75rem minmax(0, 1fr) 1.75rem;
+    align-items: center;
+    gap: 0.35rem;
+    margin-top: 0.3rem;
+  }
+
+  .ticket-timeline-event-button {
+    display: inline-grid;
+    width: 1.75rem;
+    height: 1.75rem;
+    place-items: center;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.04);
+    color: #f3f4f6;
+    cursor: pointer;
+  }
+
+  .ticket-timeline-event-button:disabled {
+    cursor: not-allowed;
+    opacity: 0.35;
+  }
+
+  .ticket-timeline-event-button:focus-visible {
+    outline: 2px solid #a78bfa;
+    outline-offset: 2px;
   }
 
   .ticket-timeline-timezone {

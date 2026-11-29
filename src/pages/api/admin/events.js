@@ -180,6 +180,12 @@ export async function POST({ request, cookies }) {
       title,
       slug: body.slug ? String(body.slug).trim() : undefined,
       description: String(body.description || '').trim(),
+      people_section_heading: body.people_section_heading == null
+        ? undefined
+        : String(body.people_section_heading).trim() || null,
+      people_section_description: body.people_section_description == null
+        ? undefined
+        : String(body.people_section_description).trim() || null,
       card_image: body.card_image == null ? undefined : String(body.card_image).trim() || null,
       highlights: body.highlights == null ? undefined : String(body.highlights),
       venue,

@@ -257,6 +257,12 @@ export async function saveEvent(eventData) {
     slug,
     poster: eventData.poster ?? existing?.poster ?? '',
     description: eventData.description ?? existing?.description ?? '',
+    people_section_heading: eventData.people_section_heading !== undefined
+      ? eventData.people_section_heading
+      : existing?.people_section_heading ?? null,
+    people_section_description: eventData.people_section_description !== undefined
+      ? eventData.people_section_description
+      : existing?.people_section_description ?? null,
     card_image: eventData.card_image !== undefined ? eventData.card_image : existing?.card_image ?? null,
     highlights: eventData.highlights !== undefined ? eventData.highlights : existing?.highlights ?? null,
     venue: eventData.venue ?? existing?.venue ?? '',
@@ -548,6 +554,23 @@ export function getEventTicketAnalytics(store) {
     ]),
   );
 
+  for (const order of paidOrders.values()) {
+    let eventId = order.event_id;
+    if (eventId == null && order.ticket_type_id != null) {
+      eventId = ticketTypes.get(String(order.ticket_type_id))?.event_id;
+    }
+    const event = eventAnalytics.get(String(eventId));
+    if (!event) continue;
+
+    const purchaseDate = getEventDateKey(order.created_at);
+    if (!purchaseDate) continue;
+    const quantity = Math.max(1, Number(order.quantity || 1));
+    event.dailyTicketCounts.set(
+      purchaseDate,
+      (event.dailyTicketCounts.get(purchaseDate) || 0) + quantity,
+    );
+  }
+
   for (const ticket of store.tickets) {
     const order = paidOrders.get(String(ticket.order_id));
     if (!order) continue;
@@ -558,14 +581,6 @@ export function getEventTicketAnalytics(store) {
     const eventId = order.event_id ?? ticket.event_id;
     const event = eventAnalytics.get(String(eventId));
     if (!event) continue;
-
-    const issueDate = getEventDateKey(ticket.created_at);
-    if (issueDate) {
-      event.dailyTicketCounts.set(
-        issueDate,
-        (event.dailyTicketCounts.get(issueDate) || 0) + 1,
-      );
-    }
 
     const ticketTypeId = ticket.ticket_type_id ?? order.ticket_type_id;
     const ticketType = ticketTypeId == null
